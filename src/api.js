@@ -1,6 +1,6 @@
 import { getApiHost } from './countries'
 
-const LIB = '[@the_factory/vue-address-autocomplete]'
+const LIB = '[@addressperfect/vue-address-autocomplete]'
 
 /**
  * Per-request options accepted by every fetch helper.

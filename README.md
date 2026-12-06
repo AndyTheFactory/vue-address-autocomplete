@@ -1,4 +1,4 @@
-# @the_factory/vue-address-autocomplete
+# @addressperfect/vue-address-autocomplete
 
 A Vue 3 component package for address autocomplete and validation powered by the
 [AddressPerfect APIs on RapidAPI](https://rapidapi.com/search/Commerce?term=addressperfect&sortBy=ByRelevance).
@@ -48,7 +48,7 @@ app and change them.
 ## Installation
 
 ```bash
-npm install @the_factory/vue-address-autocomplete
+npm install @addressperfect/vue-address-autocomplete
 ```
 
 > **Peer dependency:** Vue 3 (`^3.0.0`) must be installed in your project.
@@ -79,7 +79,7 @@ Alternatively pass `baseUrl` as a function `(countryCode) => string` to use one 
 ```js
 import { createApp } from 'vue'
 import App from './App.vue'
-import AddressPerfect from '@the_factory/vue-address-autocomplete'
+import AddressPerfect from '@addressperfect/vue-address-autocomplete'
 
 createApp(App).use(AddressPerfect).mount('#app')
 
@@ -100,7 +100,7 @@ import {
   AddressAutocomplete,
   AddressForm,
   CountrySelect
-} from '@the_factory/vue-address-autocomplete'
+} from '@addressperfect/vue-address-autocomplete'
 ```
 
 ### Styles
@@ -108,7 +108,7 @@ import {
 When consuming the built package, import the default styles once:
 
 ```js
-import '@the_factory/vue-address-autocomplete/style.css'
+import '@addressperfect/vue-address-autocomplete/style.css'
 ```
 
 ---
@@ -255,7 +255,7 @@ import {
   fetchCityList,       // GET /getcitylist
   fetchStreetList,     // GET /getstreetlist
   fetchValidateAddress // GET /validateaddress
-} from '@the_factory/vue-address-autocomplete'
+} from '@addressperfect/vue-address-autocomplete'
 ```
 
 Signatures: `fetchAutocomplete(apiKey, countryCode, query, options?)`,
@@ -268,7 +268,7 @@ Each function returns a native `Promise<Response>`. Wrap with the included `reso
 reject on errors:
 
 ```js
-import { fetchAutocomplete, resolveJson } from '@the_factory/vue-address-autocomplete'
+import { fetchAutocomplete, resolveJson } from '@addressperfect/vue-address-autocomplete'
 
 const results = await resolveJson(fetchAutocomplete(apiKey, 'DE', 'Elisab'))
 ```

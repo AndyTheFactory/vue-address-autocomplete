@@ -1,8 +1,8 @@
 {
-  "name": "@the_factory/vue-address-autocomplete-example",
+  "name": "@addressperfect/vue-address-autocomplete-example",
   "version": "1.0.0",
   "private": true,
-  "description": "Example app for @the_factory/vue-address-autocomplete",
+  "description": "Example app for @addressperfect/vue-address-autocomplete",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

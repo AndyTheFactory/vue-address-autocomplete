@@ -1,5 +1,5 @@
 {
-  "name": "@the_factory/vue-address-autocomplete",
+  "name": "@addressperfect/vue-address-autocomplete",
   "version": "1.0.0",
   "description": "A Vue 3 component package for address autocomplete and validation using the AddressPerfect APIs",
   "author": "AddressPerfect",

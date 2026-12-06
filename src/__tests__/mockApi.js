@@ -42,9 +42,9 @@ export const mockAutocompleteErrorResponse = {
     {
       type: 'string_too_short',
       loc: ['query'],
-      msg: 'String should have at least 4 characters',
-      input: 'El',
-      ctx: { min_length: 4 }
+      msg: 'String should have at least 2 characters',
+      input: 'E',
+      ctx: { min_length: 2 }
     }
   ]
 }

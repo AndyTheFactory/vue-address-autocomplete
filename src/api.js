@@ -1,139 +1,175 @@
 import { getApiHost } from './countries'
 
-/**
- * Builds fetch init options with the required RapidAPI headers.
- * @param {string} apiKey - RapidAPI key
- * @param {string} host   - RapidAPI host (e.g. "addressperfect-german-streets.p.rapidapi.com")
- * @returns {RequestInit}
- */
-const buildInit = (apiKey, host) => ({
-  method: 'GET',
-  headers: {
-    'x-rapidapi-key': apiKey,
-    'x-rapidapi-host': host
-  }
-})
+const LIB = '[@addressperfect/vue-address-autocomplete]'
 
 /**
- * Resolves the base URL and headers for a given country, or throws if unsupported.
+ * Per-request options accepted by every fetch helper.
+ *
+ * @typedef {Object} RequestOptions
+ * @property {string|((countryCode: string) => string)} [baseUrl]
+ *   Send requests to this URL instead of `https://<rapidapi-host>`, e.g. your own
+ *   proxy that adds the RapidAPI key server-side. A function receives the country
+ *   code and returns the base URL. The `x-rapidapi-host` header is still sent so
+ *   the proxy can tell which country API to forward to.
+ * @property {AbortSignal} [signal] - Aborts the underlying fetch.
+ */
+
+/**
+ * Resolves the request base URL and fetch init for a country, or throws if unsupported.
  * @param {string} apiKey
  * @param {string} countryCode
+ * @param {RequestOptions} [options]
  * @returns {{ baseUrl: string, init: RequestInit }}
  */
-const resolveCountry = (apiKey, countryCode) => {
+const resolveCountry = (apiKey, countryCode, options = {}) => {
   const host = getApiHost(countryCode)
   if (!host) {
-    throw new Error(
-      `[@addressperfect/vue-address-autocomplete] Unsupported country code: "${countryCode}"`
-    )
+    throw new Error(`${LIB} Unsupported country code: "${countryCode}"`)
   }
+  const custom =
+    typeof options.baseUrl === 'function'
+      ? options.baseUrl(countryCode.toUpperCase())
+      : options.baseUrl
+  const headers = { 'x-rapidapi-host': host }
+  if (apiKey) headers['x-rapidapi-key'] = apiKey
+  const init = { method: 'GET', headers }
+  if (options.signal) init.signal = options.signal
   return {
-    baseUrl: `https://${host}`,
-    init: buildInit(apiKey, host)
+    baseUrl: custom ? String(custom).replace(/\/+$/, '') : `https://${host}`,
+    init
   }
 }
 
-/**
- * Full-text address autocomplete.
- * Returns an array of AddressResponse objects ordered by relevance.
- *
- * @param {string} apiKey       - RapidAPI key
- * @param {string} countryCode  - ISO 3166-1 alpha-2 (e.g. "DE")
- * @param {string} query        - Free-text query (min 4 chars)
- * @returns {Promise<Response>}
- */
-export const fetchAutocomplete = (apiKey, countryCode, query) => {
-  const { baseUrl, init } = resolveCountry(apiKey, countryCode)
-  const url = new URL(`${baseUrl}/autocomplete`)
-  url.searchParams.set('query', query)
+const request = (apiKey, countryCode, path, params, options) => {
+  const { baseUrl, init } = resolveCountry(apiKey, countryCode, options)
+  // URL() needs an absolute base; relative proxy paths ("/api/ap") resolve against the page.
+  const origin = typeof window !== 'undefined' ? window.location.href : 'http://localhost'
+  const url = new URL(`${baseUrl}${path}`, origin)
+  for (const [key, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(key, value)
+  }
   return fetch(url.toString(), init)
 }
 
 /**
- * Returns a list of ZIP codes matching the given prefix, optionally filtered by city.
+ * Full-text address autocomplete. Resolves to an array of AddressResponse objects.
+ *
+ * @param {string} apiKey       - RapidAPI key (may be empty when a proxy adds it)
+ * @param {string} countryCode  - ISO 3166-1 alpha-2 (e.g. "DE")
+ * @param {string} query        - Free-text query (min 2 chars, shorter returns 422)
+ * @param {RequestOptions} [options]
+ * @returns {Promise<Response>}
+ */
+export const fetchAutocomplete = (apiKey, countryCode, query, options) =>
+  request(apiKey, countryCode, '/autocomplete', { query }, options)
+
+/**
+ * ZIP codes matching a prefix, optionally filtered by city.
  *
  * @param {string} apiKey
  * @param {string} countryCode
  * @param {string} zip         - ZIP prefix (min 2 chars when no city, any length with city)
  * @param {string} [city]      - Optional full city name
+ * @param {RequestOptions} [options]
  * @returns {Promise<Response>}
  */
-export const fetchZipList = (apiKey, countryCode, zip, city) => {
-  const { baseUrl, init } = resolveCountry(apiKey, countryCode)
-  const url = new URL(`${baseUrl}/getziplist`)
-  url.searchParams.set('zip', zip)
-  if (city) url.searchParams.set('city', city)
-  return fetch(url.toString(), init)
-}
+export const fetchZipList = (apiKey, countryCode, zip, city, options) =>
+  request(apiKey, countryCode, '/getziplist', { zip, city }, options)
 
 /**
- * Returns a list of city names matching the given prefix, optionally filtered by ZIP.
+ * City names matching a prefix, optionally filtered by ZIP.
  *
  * @param {string} apiKey
  * @param {string} countryCode
  * @param {string} city        - City prefix (min 2 chars when no ZIP)
  * @param {string} [zip]       - Optional complete ZIP code
+ * @param {RequestOptions} [options]
  * @returns {Promise<Response>}
  */
-export const fetchCityList = (apiKey, countryCode, city, zip) => {
-  const { baseUrl, init } = resolveCountry(apiKey, countryCode)
-  const url = new URL(`${baseUrl}/getcitylist`)
-  url.searchParams.set('city', city)
-  if (zip) url.searchParams.set('zip', zip)
-  return fetch(url.toString(), init)
-}
+export const fetchCityList = (apiKey, countryCode, city, zip, options) =>
+  request(apiKey, countryCode, '/getcitylist', { city, zip }, options)
 
 /**
- * Returns a list of street names matching the given prefix, optionally filtered by ZIP / city.
+ * Street names matching a prefix, optionally filtered by ZIP / city.
  *
  * @param {string} apiKey
  * @param {string} countryCode
  * @param {string} street      - Street prefix (min 2 chars)
  * @param {string} [zip]
  * @param {string} [city]
+ * @param {RequestOptions} [options]
  * @returns {Promise<Response>}
  */
-export const fetchStreetList = (apiKey, countryCode, street, zip, city) => {
-  const { baseUrl, init } = resolveCountry(apiKey, countryCode)
-  const url = new URL(`${baseUrl}/getstreetlist`)
-  url.searchParams.set('street', street)
-  if (zip) url.searchParams.set('zip', zip)
-  if (city) url.searchParams.set('city', city)
-  return fetch(url.toString(), init)
-}
+export const fetchStreetList = (apiKey, countryCode, street, zip, city, options) =>
+  request(apiKey, countryCode, '/getstreetlist', { street, zip, city }, options)
 
 /**
- * Validates and corrects a full address.
- * Returns an AddressResponse with Flag / HnrValid / Rating fields.
+ * Validates and corrects a full address. Resolves to an AddressResponse with
+ * Flag (0 not found, 1 identical, 2 corrected, 3 street not found), HnrValid
+ * and Rating* fields.
  *
  * @param {string} apiKey
  * @param {string} countryCode
  * @param {{ street?: string, hnr?: string, zip?: string, city?: string }} address
+ * @param {RequestOptions} [options]
  * @returns {Promise<Response>}
  */
-export const fetchValidateAddress = (apiKey, countryCode, address) => {
-  const { baseUrl, init } = resolveCountry(apiKey, countryCode)
-  const url = new URL(`${baseUrl}/validateaddress`)
-  if (address.street) url.searchParams.set('street', address.street)
-  if (address.hnr) url.searchParams.set('hnr', address.hnr)
-  if (address.zip) url.searchParams.set('zip', address.zip)
-  if (address.city) url.searchParams.set('city', address.city)
-  return fetch(url.toString(), init)
+export const fetchValidateAddress = (apiKey, countryCode, address, options) =>
+  request(
+    apiKey,
+    countryCode,
+    '/validateaddress',
+    { street: address.street, hnr: address.hnr, zip: address.zip, city: address.city },
+    options
+  )
+
+/**
+ * Extracts a human-readable message from an API error body.
+ * Handles `{detail: "..."}`, `{detail: [{msg}]}` (422), `{code, message, description}` (503)
+ * and `{message}` (RapidAPI gateway).
+ * @param {any} body
+ * @returns {string|null}
+ */
+export const errorMessageFromBody = (body) => {
+  if (!body || typeof body !== 'object') return null
+  const { detail } = body
+  if (typeof detail === 'string' && detail) return detail
+  if (Array.isArray(detail)) {
+    const msgs = detail.map((d) => (typeof d === 'string' ? d : d?.msg)).filter(Boolean)
+    if (msgs.length) return msgs.join('; ')
+  }
+  const parts = [body.message, body.description].filter((p) => typeof p === 'string' && p)
+  return parts.length ? parts.join(': ') : null
 }
 
 /**
- * Convenience wrapper: fetches JSON and rejects on API-level errors.
+ * Parses a fetch response as JSON and rejects on HTTP or API errors.
+ * Error objects carry `status` (HTTP status) and `body` (parsed JSON or null).
  * @param {Promise<Response>} responsePromise
  * @returns {Promise<any>}
  */
-export const resolveJson = (responsePromise) =>
-  responsePromise.then((res) => {
-    if (!res.ok) {
-      return res.json().then((body) => {
-        const msg =
-          body?.detail?.[0]?.msg || `HTTP ${res.status} ${res.statusText}`
-        return Promise.reject(new Error(msg))
-      })
-    }
-    return res.json()
-  })
+export const resolveJson = async (responsePromise) => {
+  const res = await responsePromise
+  let body = null
+  let parsed = false
+  try {
+    body = await res.json()
+    parsed = true
+  } catch {
+    // Non-JSON body (gateway HTML, plain-text 429, empty response)
+  }
+
+  if (!res.ok) {
+    const fallback = `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`
+    const err = new Error(errorMessageFromBody(body) || fallback)
+    err.status = res.status
+    err.body = body
+    throw err
+  }
+  if (!parsed) {
+    const err = new Error(`${LIB} Expected a JSON response (HTTP ${res.status})`)
+    err.status = res.status
+    throw err
+  }
+  return body
+}

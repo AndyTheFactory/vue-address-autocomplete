@@ -9,7 +9,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@addressperfect/vue-address-autocomplete": "file:..",
     "vue": "^3.3.0"
   },
   "devDependencies": {

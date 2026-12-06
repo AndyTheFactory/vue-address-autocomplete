@@ -6,7 +6,7 @@
     <section class="demo-card">
       <h2>Configuration</h2>
       <label>
-        RapidAPI Key
+        RapidAPI Key<span v-if="usingProxy"> (not needed: proxy at <code>{{ proxyUrl }}</code>)</span>
         <input
           v-model="apiKey"
           type="password"
@@ -27,7 +27,7 @@
       <CountrySelect v-model="autocompleteCountry" label="Country" />
 
       <AddressAutocomplete
-        v-if="apiKey && autocompleteCountry"
+        v-if="(apiKey || usingProxy) && autocompleteCountry"
         :api-key="apiKey"
         :country-code="autocompleteCountry"
         v-model="autocompleteValue"
@@ -56,7 +56,7 @@
       </div>
 
       <AddressForm
-        v-if="apiKey && formCountry"
+        v-if="(apiKey || usingProxy) && formCountry"
         :api-key="apiKey"
         :country-code="formCountry"
         submit-button-label="Validate Address"
@@ -93,6 +93,8 @@ export default defineComponent({
 
   setup() {
     const apiKey = ref('')
+    const proxyUrl = import.meta.env.VITE_AP_BASE_URL || ''
+    const usingProxy = Boolean(proxyUrl)
     const autocompleteCountry = ref('DE')
     const formCountry = ref('DE')
     const autocompleteValue = ref('')
@@ -116,6 +118,8 @@ export default defineComponent({
 
     return {
       apiKey,
+      proxyUrl,
+      usingProxy,
       autocompleteCountry,
       formCountry,
       autocompleteValue,

@@ -7,8 +7,10 @@ export { default as CountrySelect } from './components/CountrySelect.vue'
 export {
     fetchAutocomplete, fetchCityList,
     fetchStreetList,
-    fetchValidateAddress, fetchZipList, resolveJson
+    fetchValidateAddress, fetchZipList, resolveJson, errorMessageFromBody
 } from './api'
+
+export { highlightParts } from './highlight'
 
 // Country utilities
 export {
@@ -22,13 +24,21 @@ export {
  * Usage:
  *   import AddressPerfect from '@addressperfect/vue-address-autocomplete'
  *   app.use(AddressPerfect)
+ *   app.use(AddressPerfect, { baseUrl: '/api/addressperfect' })
  */
 import AddressAutocomplete from './components/AddressAutocomplete.vue'
 import AddressForm from './components/AddressForm.vue'
 import CountrySelect from './components/CountrySelect.vue'
+import { AP_CONFIG_KEY } from './config'
 
 export default {
-  install(app) {
+  /**
+   * @param {import('vue').App} app
+   * @param {{ baseUrl?: string | ((countryCode: string) => string) }} [options]
+   *   `baseUrl` — default request base URL for all components (e.g. your proxy).
+   */
+  install(app, options = {}) {
+    app.provide(AP_CONFIG_KEY, { ...options })
     app.component('AddressAutocomplete', AddressAutocomplete)
     app.component('AddressForm', AddressForm)
     app.component('CountrySelect', CountrySelect)

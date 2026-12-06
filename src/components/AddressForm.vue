@@ -2,14 +2,15 @@
   <div class="ap-address-form" data-testid="ap_address_form">
     <!-- Street with autocomplete -->
     <div class="ap-address-form__row">
-      <label class="ap-address-form__label" for="ap_street">
+      <label class="ap-address-form__label" :for="ids.street">
         {{ labels.street }}
       </label>
       <div class="ap-address-form__autocomplete-wrapper">
         <AddressAutocomplete
-          id="ap_street"
+          :id="ids.street"
           :api-key="apiKey"
           :country-code="countryCode"
+          :base-url="baseUrl"
           :debounce-ms="debounceMs"
           :min-chars="minChars"
           :placeholder="placeholders.street"
@@ -23,11 +24,11 @@
 
     <!-- House number -->
     <div class="ap-address-form__row">
-      <label class="ap-address-form__label" for="ap_hnr">
+      <label class="ap-address-form__label" :for="ids.hnr">
         {{ labels.hnr }}
       </label>
       <input
-        id="ap_hnr"
+        :id="ids.hnr"
         class="ap-address-form__input"
         type="text"
         :placeholder="placeholders.hnr"
@@ -39,11 +40,11 @@
 
     <!-- ZIP code -->
     <div class="ap-address-form__row">
-      <label class="ap-address-form__label" for="ap_zip">
+      <label class="ap-address-form__label" :for="ids.zip">
         {{ labels.zip }}
       </label>
       <input
-        id="ap_zip"
+        :id="ids.zip"
         class="ap-address-form__input"
         type="text"
         :placeholder="placeholders.zip"
@@ -55,11 +56,11 @@
 
     <!-- City -->
     <div class="ap-address-form__row">
-      <label class="ap-address-form__label" for="ap_city">
+      <label class="ap-address-form__label" :for="ids.city">
         {{ labels.city }}
       </label>
       <input
-        id="ap_city"
+        :id="ids.city"
         class="ap-address-form__input"
         type="text"
         :placeholder="placeholders.city"
@@ -111,6 +112,9 @@
 import { defineComponent, reactive, ref } from 'vue'
 import AddressAutocomplete from './AddressAutocomplete.vue'
 import { fetchValidateAddress, resolveJson } from '../api'
+import { useAddressPerfectConfig } from '../config'
+
+let instanceCounter = 0
 
 /**
  * AddressForm — structured address form with street autocomplete and optional
@@ -119,7 +123,8 @@ import { fetchValidateAddress, resolveJson } from '../api'
  * Emits:
  *   - field-change  ({ field: string, value: string, form: object })
  *   - select        (AddressResponse) — autocomplete suggestion was picked
- *   - submit        (AddressResponse | null) — validation result (null if validation skipped)
+ *   - submit        (AddressResponse | object) — validation result, or the raw form when
+ *                   validation is skipped or returns nothing
  *   - error         (Error)
  */
 export default defineComponent({
@@ -128,15 +133,20 @@ export default defineComponent({
   components: { AddressAutocomplete },
 
   props: {
-    /** RapidAPI key */
+    /** RapidAPI key. Leave empty when `baseUrl` points at a proxy that adds it. */
     apiKey: {
       type: String,
-      required: true
+      default: ''
     },
     /** ISO 3166-1 alpha-2 country code (e.g. "DE") */
     countryCode: {
       type: String,
       required: true
+    },
+    /** Send requests here instead of the RapidAPI host (e.g. your own proxy). */
+    baseUrl: {
+      type: [String, Function],
+      default: undefined
     },
     /** When true the submit button is not rendered */
     hideSubmitButton: {
@@ -165,7 +175,7 @@ export default defineComponent({
     /** Min chars forwarded to AddressAutocomplete */
     minChars: {
       type: Number,
-      default: 4
+      default: 2
     },
     /** Override field labels */
     labels: {
@@ -192,6 +202,14 @@ export default defineComponent({
   emits: ['field-change', 'select', 'submit', 'error'],
 
   setup(props, { emit }) {
+    const config = useAddressPerfectConfig()
+    const uid = `ap-address-form-${++instanceCounter}`
+    const ids = {
+      street: `${uid}-street`,
+      hnr: `${uid}-hnr`,
+      zip: `${uid}-zip`,
+      city: `${uid}-city`
+    }
     const form = reactive({
       street: '',
       hnr: '',
@@ -243,7 +261,7 @@ export default defineComponent({
             hnr: form.hnr,
             zip: form.zip,
             city: form.city
-          })
+          }, { baseUrl: props.baseUrl ?? config.baseUrl })
         )
 
         // API can return an array (multiple candidates) or a single object
@@ -270,6 +288,7 @@ export default defineComponent({
     }
 
     return {
+      ids,
       form,
       validationResult,
       apiError,

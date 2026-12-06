@@ -23,6 +23,29 @@ npm install @addressperfect/vue-address-autocomplete
 
 > **Peer dependency:** Vue 3 (`^3.0.0`) must be installed in your project.
 
+Get an API key by subscribing to the AddressPerfect API for your country on
+[RapidAPI](https://rapidapi.com/addressperfect). Each country is a separate RapidAPI listing; one RapidAPI key works
+for every listing you subscribe to.
+
+## Security
+
+**A key passed to these components is public.** Anything shipped to the browser can be read from the page source or
+the network tab, and anyone holding your key can spend your RapidAPI quota. Use a client-side key only for local
+development and demos.
+
+In production, run a small proxy on your own server that holds the key, and point the components at it with
+`baseUrl`. Requests then go to `<baseUrl>/autocomplete`, `<baseUrl>/validateaddress`, etc., with the same query
+parameters and an `x-rapidapi-host` header naming the country API (e.g.
+`addressperfect-german-streets.p.rapidapi.com`). No `x-rapidapi-key` header is sent when `apiKey` is empty. The proxy
+should:
+
+1. accept only the five paths (`/autocomplete`, `/validateaddress`, `/getcitylist`, `/getziplist`, `/getstreetlist`)
+   and only the `x-rapidapi-host` values listed in `COUNTRY_API_HOSTS`;
+2. forward the request to `https://<x-rapidapi-host><path>?<query>` adding `x-rapidapi-key` from server-side config;
+3. apply your own rate limiting.
+
+Alternatively pass `baseUrl` as a function `(countryCode) => string` to use one proxy route per country.
+
 ## Quick Start
 
 ### Register globally (plugin)
@@ -33,7 +56,16 @@ import App from './App.vue'
 import AddressPerfect from '@addressperfect/vue-address-autocomplete'
 
 createApp(App).use(AddressPerfect).mount('#app')
+
+// or, with a default baseUrl for every component (see Security):
+createApp(App).use(AddressPerfect, { baseUrl: '/api/addressperfect' }).mount('#app')
 ```
+
+Plugin options:
+
+| Option    | Type                                 | Description                                                 |
+|-----------|--------------------------------------|-------------------------------------------------------------|
+| `baseUrl` | `String \| (countryCode) => String`  | Default request base URL. A component's `baseUrl` prop wins. |
 
 ### Import individually
 
@@ -43,6 +75,14 @@ import {
   AddressForm,
   CountrySelect
 } from '@addressperfect/vue-address-autocomplete'
+```
+
+### Styles
+
+When consuming the built package, import the default styles once:
+
+```js
+import '@addressperfect/vue-address-autocomplete/style.css'
 ```
 
 ---
@@ -68,13 +108,22 @@ Free-text address autocomplete backed by the `/autocomplete` endpoint.
 
 | Prop          | Type     | Default                   | Description                                          |
 |---------------|----------|---------------------------|------------------------------------------------------|
-| `apiKey`      | `String` | **required**              | Your RapidAPI key                                    |
+| `apiKey`      | `String` | `''`                      | Your RapidAPI key. Leave empty when `baseUrl` points at a proxy that adds it |
 | `countryCode` | `String` | **required**              | ISO 3166-1 alpha-2 country code (e.g. `"DE"`)        |
+| `baseUrl`     | `String \| Function` | plugin option, else `https://<rapidapi-host>` | Request base URL (see Security) |
 | `modelValue`  | `String` | `''`                      | Bound via `v-model`                                  |
-| `placeholder` | `String` | `'Start typing…'`         | Input placeholder                                    |
+| `placeholder` | `String` | `'Start typing an address…'` | Input placeholder                                 |
 | `disabled`    | `Boolean`| `false`                   |                                                      |
 | `debounceMs`  | `Number` | `300`                     | Delay (ms) between last keystroke and API call       |
-| `minChars`    | `Number` | `4`                       | Minimum characters before autocomplete triggers      |
+| `minChars`    | `Number` | `2`                       | Minimum characters before autocomplete triggers (the API rejects shorter queries) |
+
+Other attributes (`id`, `name`, `aria-label`, …) are forwarded to the `<input>`.
+
+#### Keyboard and accessibility
+
+The input is an ARIA 1.2 combobox with a unique, per-instance listbox id. `ArrowDown` opens the list (fetching if
+needed) and moves through options, `ArrowUp` moves back, `Enter` selects the highlighted option (and only then
+prevents form submission), `Escape` closes the list. The number of results is announced through a polite live region.
 
 #### Events
 
@@ -88,7 +137,7 @@ Free-text address autocomplete backed by the `/autocomplete` endpoint.
 
 | Slot         | Scope                          | Description                     |
 |--------------|--------------------------------|---------------------------------|
-| `suggestion` | `{ suggestion, query }`        | Override how each option renders|
+| `suggestion` | `{ suggestion, query }`        | Override how each option renders. The default bolds every case-insensitive match of a query word |
 
 ---
 
@@ -110,16 +159,17 @@ Structured address form (street, house number, ZIP, city) with inline autocomple
 
 | Prop                | Type      | Default                   | Description                                    |
 |---------------------|-----------|---------------------------|------------------------------------------------|
-| `apiKey`            | `String`  | **required**              | Your RapidAPI key                              |
+| `apiKey`            | `String`  | `''`                      | Your RapidAPI key (empty when using a proxy)   |
 | `countryCode`       | `String`  | **required**              | ISO 3166-1 alpha-2 country code                |
+| `baseUrl`           | `String \| Function` | plugin option | Request base URL (see Security)           |
 | `hideSubmitButton`  | `Boolean` | `false`                   | Hide the submit button                         |
 | `submitButtonLabel` | `String`  | `'Validate & Submit'`     | Label for the submit button                    |
 | `skipValidation`    | `Boolean` | `false`                   | Emit raw form on submit without calling the API|
 | `disabled`          | `Boolean` | `false`                   |                                                |
 | `debounceMs`        | `Number`  | `300`                     | Forwarded to `AddressAutocomplete`             |
-| `minChars`          | `Number`  | `4`                       | Forwarded to `AddressAutocomplete`             |
-| `labels`            | `Object`  | `{ street, hnr, zip, city }` | Override field labels                     |
-| `placeholders`      | `Object`  | `{ street, hnr, zip, city }` | Override field placeholders               |
+| `minChars`          | `Number`  | `2`                       | Forwarded to `AddressAutocomplete`             |
+| `labels`            | `Object`  | `{ street: 'Street', hnr: 'House Number', zip: 'ZIP / Postal Code', city: 'City' }` | Override field labels (pass all four keys) |
+| `placeholders`      | `Object`  | `{ street: 'Street name', hnr: '', zip: '', city: '' }` | Override field placeholders (pass all four keys) |
 
 #### Events
 
@@ -127,7 +177,7 @@ Structured address form (street, house number, ZIP, city) with inline autocomple
 |----------------|-----------------------------------|----------------------------------------|
 | `field-change` | `{ field, value, form }`          | Any field was changed by the user      |
 | `select`       | `AddressResponse`                 | Autocomplete suggestion was picked     |
-| `submit`       | `AddressResponse \| formObject`   | Validation result or raw form          |
+| `submit`       | `AddressResponse \| formObject`   | Validation result, or the raw `{ street, hnr, zip, city }` form when `skipValidation` is set or the API returns nothing |
 | `error`        | `Error`                           |                                        |
 
 #### Slots
@@ -135,6 +185,10 @@ Structured address form (street, house number, ZIP, city) with inline autocomple
 | Slot      | Description                                             |
 |-----------|---------------------------------------------------------|
 | `default` | Rendered between the city field and the submit button   |
+
+After validation the form shows the API's `FlagText` and `RatingOverall`, and copies corrected values back into the
+fields. `Flag`: `0` not found, `1` found unchanged, `2` found with corrections, `3` street not found (ZIP and city
+valid).
 
 ---
 
@@ -178,13 +232,24 @@ import {
 } from '@addressperfect/vue-address-autocomplete'
 ```
 
-Each function returns a native `Promise<Response>`. Wrap with the included `resolveJson` helper to parse and handle API-level errors:
+Signatures: `fetchAutocomplete(apiKey, countryCode, query, options?)`,
+`fetchZipList(apiKey, countryCode, zip, city?, options?)`, `fetchCityList(apiKey, countryCode, city, zip?, options?)`,
+`fetchStreetList(apiKey, countryCode, street, zip?, city?, options?)`,
+`fetchValidateAddress(apiKey, countryCode, { street, hnr, zip, city }, options?)`. `options` is
+`{ baseUrl?, signal? }`.
+
+Each function returns a native `Promise<Response>`. Wrap with the included `resolveJson` helper to parse the JSON and
+reject on errors:
 
 ```js
 import { fetchAutocomplete, resolveJson } from '@addressperfect/vue-address-autocomplete'
 
 const results = await resolveJson(fetchAutocomplete(apiKey, 'DE', 'Elisab'))
 ```
+
+`resolveJson` rejects with an `Error` carrying `status` and the parsed `body`. Its message comes from
+`{"detail": "..."}`, the `msg` fields of a 422 `{"detail": [...]}`, `{code, message, description}` (503) or a gateway
+`{message}`, and falls back to `HTTP <status>` for non-JSON bodies such as a plain-text 429.
 
 ---
 
@@ -199,16 +264,33 @@ That's it — all components automatically pick up the new country.
 
 ## Running the Example App
 
+Fastest route: the [Docker quickstart](quickstart/README.md) runs the example behind an nginx proxy that keeps
+your RapidAPI key on the server (`cd quickstart && cp .env.example .env && docker compose up -d --build`).
+
+Without Docker:
+
+The example imports the library straight from `../src` (a Vite alias), so no build is needed:
+
 ```bash
 cd example
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173, enter your RapidAPI key, and start typing.
+Open http://localhost:5173, paste your RapidAPI key, and start typing. To try the proxy setup instead, start it with
+`VITE_AP_BASE_URL=http://localhost:8787 npm run dev` and leave the key empty.
+
+## Development
+
+```bash
+npm install
+npm test        # vitest
+npm run lint    # eslint
+npm run build   # dist/index.es.js, dist/index.cjs.js, dist/style.css
+```
 
 ---
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

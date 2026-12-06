@@ -1,0 +1,57 @@
+# Rendered by the nginx image's entrypoint (envsubst) into /etc/nginx/conf.d/default.conf.
+# Only variables defined in the environment are substituted (RAPIDAPI_KEY, NGINX_LOCAL_RESOLVERS);
+# nginx's own $variables are left alone.
+
+# The library sends the country API in the x-rapidapi-host header. Only these 8 hosts are forwarded.
+map $http_x_rapidapi_host $ap_host {
+    default                                        "";
+    addressperfect-german-streets.p.rapidapi.com   addressperfect-german-streets.p.rapidapi.com;
+    addressperfect-slovak-streets.p.rapidapi.com   addressperfect-slovak-streets.p.rapidapi.com;
+    addressperfect-dutch-streets.p.rapidapi.com    addressperfect-dutch-streets.p.rapidapi.com;
+    addressperfect-france-streets.p.rapidapi.com   addressperfect-france-streets.p.rapidapi.com;
+    addressperfect-czech-streets.p.rapidapi.com    addressperfect-czech-streets.p.rapidapi.com;
+    addressperfect-swiss-streets.p.rapidapi.com    addressperfect-swiss-streets.p.rapidapi.com;
+    addressperfect-belgium-streets.p.rapidapi.com  addressperfect-belgium-streets.p.rapidapi.com;
+    addressperfect-austrian-streets.p.rapidapi.com addressperfect-austrian-streets.p.rapidapi.com;
+}
+
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # proxy_pass with variables resolves at request time, so nginx needs a resolver.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=300s ipv6=off;
+    resolver_timeout 5s;
+
+    # Only the five AddressPerfect endpoints.
+    location ~ ^/api/addressperfect/(?<ap_endpoint>autocomplete|validateaddress|getcitylist|getziplist|getstreetlist)$ {
+        if ($ap_host = "") {
+            return 404;
+        }
+        limit_except GET {
+            deny all;
+        }
+
+        proxy_pass https://$ap_host/$ap_endpoint$is_args$args;
+        proxy_set_header Host $ap_host;
+        proxy_set_header x-rapidapi-host $ap_host;
+        proxy_set_header x-rapidapi-key "${RAPIDAPI_KEY}";
+        proxy_set_header Cookie "";
+
+        proxy_ssl_server_name on;
+        proxy_ssl_name $ap_host;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ssl_verify_depth 3;
+    }
+
+    # Anything else under the proxy path: 404.
+    location /api/ {
+        return 404;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

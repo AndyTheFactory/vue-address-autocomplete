@@ -2,10 +2,12 @@
   <div class="ap-autocomplete" ref="containerRef">
     <input
       v-bind="$attrs"
+      :id="inputId"
       class="ap-autocomplete__input"
       type="text"
       role="combobox"
-      :aria-expanded="isOpen"
+      :aria-expanded="showList ? 'true' : 'false'"
+      :aria-controls="listboxId"
       aria-autocomplete="list"
       aria-haspopup="listbox"
       :aria-activedescendant="activeDescendant"
@@ -20,24 +22,28 @@
     />
 
     <ul
-      v-if="isOpen && suggestions.length"
+      v-if="showList"
+      :id="listboxId"
       class="ap-autocomplete__dropdown"
       role="listbox"
     >
       <li
         v-for="(suggestion, index) in suggestions"
         :key="index"
-        :id="`ap-option-${index}`"
+        :id="optionId(index)"
         class="ap-autocomplete__option"
         :class="{ 'ap-autocomplete__option--active': index === activeIndex }"
         role="option"
-        :aria-selected="index === activeIndex"
+        :aria-selected="index === activeIndex ? 'true' : undefined"
         @mousedown.prevent="selectSuggestion(suggestion)"
         @mouseover="activeIndex = index"
       >
         <slot name="suggestion" :suggestion="suggestion" :query="inputValue">
           <span class="ap-autocomplete__option-primary">
-            <strong>{{ getMatchedPart(suggestion, inputValue) }}</strong>{{ getRemainingPart(suggestion, inputValue) }}
+            <template v-for="(part, i) in highlightParts(primaryText(suggestion), inputValue)" :key="i">
+              <strong v-if="part.match">{{ part.text }}</strong>
+              <template v-else>{{ part.text }}</template>
+            </template>
           </span>
           <span v-if="suggestion.Zipcode || suggestion.City" class="ap-autocomplete__option-secondary">
             {{ [suggestion.Zipcode, suggestion.City].filter(Boolean).join(' ') }}
@@ -46,13 +52,19 @@
       </li>
     </ul>
 
+    <div class="ap-autocomplete__sr-only" role="status" aria-live="polite">{{ statusMessage }}</div>
+
     <p v-if="error" class="ap-autocomplete__error" role="alert">{{ error }}</p>
   </div>
 </template>
 
 <script>
-import { defineComponent, ref, computed, watch } from 'vue'
+import { defineComponent, ref, computed, watch, onBeforeUnmount } from 'vue'
 import { fetchAutocomplete, resolveJson } from '../api'
+import { useAddressPerfectConfig } from '../config'
+import { highlightParts } from '../highlight'
+
+let instanceCounter = 0
 
 /**
  * AddressAutocomplete — free-text address autocomplete backed by the AddressPerfect API.
@@ -68,15 +80,23 @@ export default defineComponent({
   inheritAttrs: false,
 
   props: {
-    /** RapidAPI key */
+    /** RapidAPI key. Leave empty when `baseUrl` points at a proxy that adds it. */
     apiKey: {
       type: String,
-      required: true
+      default: ''
     },
     /** ISO 3166-1 alpha-2 country code (e.g. "DE") */
     countryCode: {
       type: String,
       required: true
+    },
+    /**
+     * Send requests here instead of the RapidAPI host (e.g. your own proxy).
+     * Overrides the plugin-level `baseUrl` option.
+     */
+    baseUrl: {
+      type: [String, Function],
+      default: undefined
     },
     /** v-model binding — the raw text input value */
     modelValue: {
@@ -91,38 +111,46 @@ export default defineComponent({
       type: Boolean,
       default: false
     },
-    /**
-     * Milliseconds to wait after the last keystroke before triggering the API call.
-     * Defaults to 300 ms.
-     */
+    /** Milliseconds to wait after the last keystroke before calling the API. */
     debounceMs: {
       type: Number,
       default: 300
     },
     /**
-     * Minimum number of characters before the autocomplete is triggered.
-     * The API requires at least 4 characters for /autocomplete.
+     * Minimum number of characters before autocomplete is triggered.
+     * The API rejects /autocomplete queries shorter than 2 characters.
      */
     minChars: {
       type: Number,
-      default: 4
+      default: 2
     }
   },
 
   emits: ['update:modelValue', 'select', 'error'],
 
-  setup(props, { emit }) {
+  setup(props, { emit, attrs }) {
+    const config = useAddressPerfectConfig()
+    const uid = `ap-autocomplete-${++instanceCounter}`
+    const inputId = computed(() => attrs.id || uid)
+    const listboxId = `${uid}-listbox`
+    const optionId = (index) => `${uid}-option-${index}`
+
     const inputValue = ref(props.modelValue)
     const suggestions = ref([])
     const activeIndex = ref(-1)
     const isOpen = ref(false)
     const error = ref(null)
+    const statusMessage = ref('')
     const containerRef = ref(null)
 
     let debounceTimer = null
+    let blurTimer = null
+    let requestSeq = 0
+    let controller = null
 
+    const showList = computed(() => isOpen.value && suggestions.value.length > 0)
     const activeDescendant = computed(() =>
-      activeIndex.value >= 0 ? `ap-option-${activeIndex.value}` : undefined
+      showList.value && activeIndex.value >= 0 ? optionId(activeIndex.value) : undefined
     )
 
     watch(
@@ -132,22 +160,53 @@ export default defineComponent({
       }
     )
 
+    /** Drops any scheduled or in-flight request so its response is ignored. */
+    const cancelPending = () => {
+      clearTimeout(debounceTimer)
+      debounceTimer = null
+      requestSeq++
+      if (controller) controller.abort()
+      controller = null
+    }
+
     const fetchSuggestions = async (query) => {
+      cancelPending()
+      const id = requestSeq
+      controller = typeof AbortController !== 'undefined' ? new AbortController() : null
       error.value = null
       try {
         const data = await resolveJson(
-          fetchAutocomplete(props.apiKey, props.countryCode, query)
+          fetchAutocomplete(props.apiKey, props.countryCode, query, {
+            baseUrl: props.baseUrl ?? config.baseUrl,
+            signal: controller?.signal
+          })
         )
-        // The API can return an error object instead of an array on bad input
+        if (id !== requestSeq) return
+        controller = null
         suggestions.value = Array.isArray(data) ? data : []
         isOpen.value = suggestions.value.length > 0
         activeIndex.value = -1
+        const n = suggestions.value.length
+        statusMessage.value = n
+          ? `${n} suggestion${n === 1 ? '' : 's'} available`
+          : 'No results'
       } catch (err) {
+        if (id !== requestSeq || err?.name === 'AbortError') return
+        controller = null
         error.value = err.message
         suggestions.value = []
         isOpen.value = false
+        statusMessage.value = ''
         emit('error', err)
       }
+    }
+
+    const closeSuggestions = () => {
+      cancelPending()
+      isOpen.value = false
+      suggestions.value = []
+      activeIndex.value = -1
+      statusMessage.value = ''
     }
 
     const onInput = (event) => {
@@ -155,19 +214,20 @@ export default defineComponent({
       inputValue.value = val
       emit('update:modelValue', val)
 
-      clearTimeout(debounceTimer)
-
-      if (val.length < props.minChars) {
-        suggestions.value = []
-        isOpen.value = false
+      if (val.trim().length < props.minChars) {
+        closeSuggestions()
+        error.value = null
         return
       }
 
+      clearTimeout(debounceTimer)
       debounceTimer = setTimeout(() => fetchSuggestions(val), props.debounceMs)
     }
 
+    const primaryText = (suggestion) =>
+      [suggestion.Street_Long || suggestion.Street, suggestion.Hnr].filter(Boolean).join(' ')
+
     const selectSuggestion = (suggestion) => {
-      // Format a display string from the selected suggestion
       const parts = [
         suggestion.Street_Long || suggestion.Street,
         suggestion.Hnr,
@@ -176,46 +236,49 @@ export default defineComponent({
       ].filter(Boolean)
       const display = parts.join(' ')
 
+      closeSuggestions()
       inputValue.value = display
       emit('update:modelValue', display)
       emit('select', suggestion)
-      closeSuggestions()
-    }
-
-    const closeSuggestions = () => {
-      isOpen.value = false
-      suggestions.value = []
-      activeIndex.value = -1
     }
 
     const onKeydown = (event) => {
-      if (!isOpen.value) return
-
       switch (event.key) {
         case 'ArrowDown':
           event.preventDefault()
-          activeIndex.value = Math.min(
-            activeIndex.value + 1,
-            suggestions.value.length - 1
-          )
+          if (!showList.value) {
+            if (suggestions.value.length) {
+              isOpen.value = true
+            } else if (inputValue.value.trim().length >= props.minChars) {
+              fetchSuggestions(inputValue.value)
+            }
+            return
+          }
+          activeIndex.value = Math.min(activeIndex.value + 1, suggestions.value.length - 1)
           break
         case 'ArrowUp':
+          if (!showList.value) return
           event.preventDefault()
           activeIndex.value = Math.max(activeIndex.value - 1, 0)
           break
         case 'Enter':
-          event.preventDefault()
-          if (activeIndex.value >= 0) {
+          if (showList.value && activeIndex.value >= 0) {
+            event.preventDefault()
             selectSuggestion(suggestions.value[activeIndex.value])
           }
           break
         case 'Escape':
-          closeSuggestions()
+          if (showList.value || debounceTimer || controller) {
+            event.preventDefault()
+            closeSuggestions()
+          }
           break
       }
     }
 
     const onFocus = () => {
+      clearTimeout(blurTimer)
+      blurTimer = null
       if (suggestions.value.length) {
         isOpen.value = true
       }
@@ -223,50 +286,38 @@ export default defineComponent({
 
     const onBlur = () => {
       // Delay so mousedown on an option fires first
-      setTimeout(closeSuggestions, 150)
+      clearTimeout(blurTimer)
+      blurTimer = setTimeout(() => {
+        blurTimer = null
+        closeSuggestions()
+      }, 150)
     }
 
-    /**
-     * Returns the portion of the primary display string that matches the query
-     * (used to bold the matched prefix).
-     */
-    const getMatchedPart = (suggestion, query) => {
-      const primary = suggestion.Street_Long || suggestion.Street || ''
-      const lower = primary.toLowerCase()
-      const queryLower = query.toLowerCase()
-      const matchLen = [...queryLower].reduce((len, char) => {
-        if (len < primary.length && char === lower[len]) return len + 1
-        return len
-      }, 0)
-      return primary.substring(0, matchLen)
-    }
-
-    const getRemainingPart = (suggestion, query) => {
-      const primary = suggestion.Street_Long || suggestion.Street || ''
-      const lower = primary.toLowerCase()
-      const queryLower = query.toLowerCase()
-      const matchLen = [...queryLower].reduce((len, char) => {
-        if (len < primary.length && char === lower[len]) return len + 1
-        return len
-      }, 0)
-      return primary.substring(matchLen)
-    }
+    onBeforeUnmount(() => {
+      clearTimeout(blurTimer)
+      blurTimer = null
+      cancelPending()
+    })
 
     return {
       containerRef,
+      inputId,
+      listboxId,
+      optionId,
       inputValue,
       suggestions,
       activeIndex,
-      isOpen,
+      showList,
       error,
+      statusMessage,
       activeDescendant,
       onInput,
       onKeydown,
       onFocus,
       onBlur,
       selectSuggestion,
-      getMatchedPart,
-      getRemainingPart
+      primaryText,
+      highlightParts
     }
   }
 })
@@ -333,6 +384,18 @@ export default defineComponent({
   color: #888;
   font-size: 12px;
   white-space: nowrap;
+}
+
+.ap-autocomplete__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .ap-autocomplete__error {

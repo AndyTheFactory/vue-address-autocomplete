@@ -1,0 +1,19 @@
+{
+  "name": "@addressperfect/vue-address-autocomplete-example",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Example app for @addressperfect/vue-address-autocomplete",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@addressperfect/vue-address-autocomplete": "file:..",
+    "vue": "^3.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^4.0.0",
+    "vite": "^4.0.0"
+  }
+}

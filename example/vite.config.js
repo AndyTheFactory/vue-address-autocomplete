@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [vue()],
   resolve: {
     // Use the library source directly, so the example runs without building dist/.
-    alias: { '@addressperfect/vue-address-autocomplete': libSrc },
+    alias: { '@the_factory/vue-address-autocomplete': libSrc },
     // ../src imports "vue"; make sure it resolves to the example's single copy.
     dedupe: ['vue']
   },

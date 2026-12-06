@@ -22,7 +22,7 @@ export {
  * Vue plugin — registers all components globally.
  *
  * Usage:
- *   import AddressPerfect from '@addressperfect/vue-address-autocomplete'
+ *   import AddressPerfect from '@the_factory/vue-address-autocomplete'
  *   app.use(AddressPerfect)
  *   app.use(AddressPerfect, { baseUrl: '/api/addressperfect' })
  */

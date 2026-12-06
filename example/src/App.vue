@@ -84,7 +84,7 @@ import {
   AddressAutocomplete,
   AddressForm,
   CountrySelect
-} from '@addressperfect/vue-address-autocomplete'
+} from '@the_factory/vue-address-autocomplete'
 
 export default defineComponent({
   name: 'App',

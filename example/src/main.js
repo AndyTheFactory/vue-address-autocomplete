@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
-import AddressPerfect from '@addressperfect/vue-address-autocomplete'
+import AddressPerfect from '@the_factory/vue-address-autocomplete'
 import App from './App.vue'
 
 // Optional: route requests through your own proxy that holds the RapidAPI key,

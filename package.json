@@ -50,5 +50,24 @@
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndyTheFactory/vue-address-autocomplete.git"
+  },
+  "homepage": "https://github.com/AndyTheFactory/vue-address-autocomplete#readme",
+  "bugs": {
+    "url": "https://github.com/AndyTheFactory/vue-address-autocomplete/issues"
+  },
+  "keywords": [
+    "vue",
+    "vue3",
+    "address",
+    "autocomplete",
+    "address autocomplete",
+    "address validation",
+    "addressperfect",
+    "postal code",
+    "street"
+  ]
 }

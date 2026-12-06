@@ -1,5 +1,8 @@
 # @addressperfect/vue-address-autocomplete
 
+[![npm](https://img.shields.io/npm/v/@addressperfect/vue-address-autocomplete.svg)](https://www.npmjs.com/package/@addressperfect/vue-address-autocomplete)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
 A Vue 3 component package for address autocomplete and validation powered by the
 [AddressPerfect APIs on RapidAPI](https://rapidapi.com/search/Commerce?term=addressperfect&sortBy=ByRelevance).
 
@@ -314,6 +317,16 @@ npm test        # vitest
 npm run lint    # eslint
 npm run build   # dist/index.es.js, dist/index.cjs.js, dist/style.css
 ```
+
+### Releasing
+
+The package is published under the [`addressperfect`](https://www.npmjs.com/org/addressperfect) npm org.
+
+1. Bump `version` in `package.json` (`npm version patch|minor|major` also tags the commit).
+2. `npm test && npm run build`
+3. `npm publish --otp=<6-digit code>`: publishing needs a code from an authenticator app registered
+   as a two-factor method on the npm account (a passkey alone is not accepted by the CLI).
+4. `git push --follow-tags`
 
 ---
 

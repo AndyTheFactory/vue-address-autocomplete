@@ -1,19 +1,49 @@
 # @addressperfect/vue-address-autocomplete
 
-A Vue 3 component package for address autocomplete and validation powered by the [AddressPerfect RapidAPI suite](https://rapidapi.com/addressperfect).
+A Vue 3 component package for address autocomplete and validation powered by the
+[AddressPerfect APIs on RapidAPI](https://rapidapi.com/search/Commerce?term=addressperfect&sortBy=ByRelevance).
 
-## Supported Countries
+## Before you start: subscribe for free to an AddressPerfect API
 
-| Country        | Code |
-|----------------|------|
-| Germany        | `DE` |
-| Austria        | `AT` |
-| Switzerland    | `CH` |
-| Belgium        | `BE` |
-| Netherlands    | `NL` |
-| France         | `FR` |
-| Czech Republic | `CZ` |
-| Slovakia       | `SK` |
+To use this package you need a subscription to at least one of the
+[AddressPerfect APIs on RapidAPI](https://rapidapi.com/search/Commerce?term=addressperfect&sortBy=ByRelevance).
+Each country is a separate API with its own host; subscribe to every country you want to support. One RapidAPI key
+works for all of your subscriptions.
+
+| Country | `country-code` | RapidAPI API | Host |
+|---|---|---|---|
+| Austria | `AT` | [AddressPerfect Austrian Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-austrian-streets) | `addressperfect-austrian-streets.p.rapidapi.com` |
+| Belgium | `BE` | [AddressPerfect Belgium Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-belgium-streets) | `addressperfect-belgium-streets.p.rapidapi.com` |
+| Switzerland | `CH` | [AddressPerfect Swiss Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-swiss-streets) | `addressperfect-swiss-streets.p.rapidapi.com` |
+| Czech Republic | `CZ` | [AddressPerfect Czech Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-czech-streets) | `addressperfect-czech-streets.p.rapidapi.com` |
+| Germany | `DE` | [AddressPerfect German Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-german-streets) | `addressperfect-german-streets.p.rapidapi.com` |
+| France | `FR` | [AddressPerfect France Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-france-streets) | `addressperfect-france-streets.p.rapidapi.com` |
+| Netherlands | `NL` | [AddressPerfect Dutch Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-dutch-streets) | `addressperfect-dutch-streets.p.rapidapi.com` |
+| Slovakia | `SK` | [AddressPerfect Slovak Streets](https://rapidapi.com/AndyTheFactory/api/addressperfect-slovak-streets) | `addressperfect-slovak-streets.p.rapidapi.com` |
+
+Each of them offers city, zip code and street autocomplete and the validation and correction of existing addresses.
+A ninth listing, [AddressPerfect International Zipcodes](https://rapidapi.com/AndyTheFactory/api/addressperfect-international-zipcodes),
+covers postal codes and cities (no streets) for all countries; it has different endpoints and is not used by this
+package.
+
+### How to subscribe
+
+1. Create a free account, or log in, at [rapidapi.com](https://rapidapi.com).
+2. Open the API of your country (links above) and go to its **Pricing** tab.
+3. Pick a plan (there is a free one) and click **Subscribe**. Every AddressPerfect API has a free plan, enough for testing and development;
+   you can upgrade later.
+4. Copy your key: it is the `X-RapidAPI-Key` value in the code snippets on the API's **Playground** page (also under
+   **Apps → your app → Authorization** in the RapidAPI dashboard).
+5. Repeat steps 2–3 for any other country you need; the key stays the same.
+
+## Try it
+
+The fastest way to see the components working is the [Docker quickstart](quickstart/README.md): it runs the example
+app behind an nginx proxy that keeps your key on the server
+(`cd quickstart && cp .env.example .env && docker compose up -d --build`).
+
+The example app is meant as a starting point: you can use it directly as it is, or copy the parts you need into your
+app and change them.
 
 ## Installation
 
@@ -22,10 +52,6 @@ npm install @addressperfect/vue-address-autocomplete
 ```
 
 > **Peer dependency:** Vue 3 (`^3.0.0`) must be installed in your project.
-
-Get an API key by subscribing to the AddressPerfect API for your country on
-[RapidAPI](https://rapidapi.com/addressperfect). Each country is a separate RapidAPI listing; one RapidAPI key works
-for every listing you subscribe to.
 
 ## Security
 

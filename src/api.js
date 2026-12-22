@@ -24,7 +24,10 @@ const LIB = '[@addressperfect/vue-address-autocomplete]'
 const resolveCountry = (apiKey, countryCode, options = {}) => {
   const host = getApiHost(countryCode)
   if (!host) {
-    throw new Error(`${LIB} Unsupported country code: "${countryCode}"`)
+    const err = new Error(`${LIB} Unsupported country code: "${countryCode}"`)
+    err.code = 'unsupported_country'
+    err.country = countryCode
+    throw err
   }
   const custom =
     typeof options.baseUrl === 'function'
@@ -164,11 +167,16 @@ export const resolveJson = async (responsePromise) => {
     const err = new Error(errorMessageFromBody(body) || fallback)
     err.status = res.status
     err.body = body
+    if (!errorMessageFromBody(body)) {
+      err.code = 'http_error'
+      err.statusText = res.statusText || ''
+    }
     throw err
   }
   if (!parsed) {
     const err = new Error(`${LIB} Expected a JSON response (HTTP ${res.status})`)
     err.status = res.status
+    err.code = 'invalid_json'
     throw err
   }
   return body

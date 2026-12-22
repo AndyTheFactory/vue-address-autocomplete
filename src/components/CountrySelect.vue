@@ -1,7 +1,7 @@
 <template>
   <div class="ap-country-select">
-    <label v-if="label" class="ap-country-select__label" :for="inputId">
-      {{ label }}
+    <label v-if="labelText" class="ap-country-select__label" :for="inputId">
+      {{ labelText }}
     </label>
     <select
       :id="inputId"
@@ -10,7 +10,7 @@
       :disabled="disabled"
       @change="onChange"
     >
-      <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
+      <option v-if="placeholderText" value="" disabled>{{ placeholderText }}</option>
       <option
         v-for="country in countries"
         :key="country.code"
@@ -25,6 +25,7 @@
 <script>
 import { defineComponent, computed } from 'vue'
 import { getSupportedCountries } from '../countries'
+import { useLocale } from '../i18n'
 
 /**
  * CountrySelect — a <select> element restricted to the countries supported by
@@ -42,13 +43,20 @@ export default defineComponent({
       type: String,
       default: ''
     },
+    /** Overrides the translated label ('' hides it) */
     label: {
       type: String,
-      default: 'Country'
+      default: undefined
     },
+    /** Overrides the translated placeholder ('' hides it) */
     placeholder: {
       type: String,
-      default: 'Select a country'
+      default: undefined
+    },
+    /** UI language (en, de, fr, it, nl, cs, sk). Falls back to the plugin option, then 'en'. */
+    locale: {
+      type: String,
+      default: undefined
     },
     disabled: {
       type: Boolean,
@@ -63,14 +71,17 @@ export default defineComponent({
 
   emits: ['update:modelValue'],
 
-  setup(_, { emit }) {
-    const countries = computed(() => getSupportedCountries())
+  setup(props, { emit }) {
+    const { locale, t } = useLocale(props)
+    const countries = computed(() => getSupportedCountries(locale.value))
+    const labelText = computed(() => props.label ?? t('country.label'))
+    const placeholderText = computed(() => props.placeholder ?? t('country.placeholder'))
 
     const onChange = (event) => {
       emit('update:modelValue', event.target.value)
     }
 
-    return { countries, onChange }
+    return { countries, labelText, placeholderText, onChange }
   }
 })
 </script>

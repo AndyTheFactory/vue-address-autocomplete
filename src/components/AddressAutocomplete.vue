@@ -13,7 +13,7 @@
       :aria-activedescendant="activeDescendant"
       autocomplete="off"
       :value="inputValue"
-      :placeholder="placeholder"
+      :placeholder="placeholderText"
       :disabled="disabled"
       @input="onInput"
       @keydown="onKeydown"
@@ -26,6 +26,7 @@
       :id="listboxId"
       class="ap-autocomplete__dropdown"
       role="listbox"
+      :aria-label="t('autocomplete.listLabel')"
     >
       <li
         v-for="(suggestion, index) in suggestions"
@@ -63,6 +64,7 @@ import { defineComponent, ref, computed, watch, onBeforeUnmount } from 'vue'
 import { fetchAutocomplete, resolveJson } from '../api'
 import { useAddressPerfectConfig } from '../config'
 import { highlightParts } from '../highlight'
+import { errorText, useLocale } from '../i18n'
 
 let instanceCounter = 0
 
@@ -103,9 +105,15 @@ export default defineComponent({
       type: String,
       default: ''
     },
+    /** Overrides the translated placeholder */
     placeholder: {
       type: String,
-      default: 'Start typing an address…'
+      default: undefined
+    },
+    /** UI language (en, de, fr, it, nl, cs, sk). Falls back to the plugin option, then 'en'. */
+    locale: {
+      type: String,
+      default: undefined
     },
     disabled: {
       type: Boolean,
@@ -130,6 +138,8 @@ export default defineComponent({
 
   setup(props, { emit, attrs }) {
     const config = useAddressPerfectConfig()
+    const { locale, t } = useLocale(props)
+    const placeholderText = computed(() => props.placeholder ?? t('autocomplete.placeholder'))
     const uid = `ap-autocomplete-${++instanceCounter}`
     const inputId = computed(() => attrs.id || uid)
     const listboxId = `${uid}-listbox`
@@ -188,12 +198,12 @@ export default defineComponent({
         activeIndex.value = -1
         const n = suggestions.value.length
         statusMessage.value = n
-          ? `${n} suggestion${n === 1 ? '' : 's'} available`
-          : 'No results'
+          ? t('autocomplete.suggestions', { n })
+          : t('autocomplete.noResults')
       } catch (err) {
         if (id !== requestSeq || err?.name === 'AbortError') return
         controller = null
-        error.value = err.message
+        error.value = errorText(locale.value, err)
         suggestions.value = []
         isOpen.value = false
         statusMessage.value = ''
@@ -300,6 +310,8 @@ export default defineComponent({
     })
 
     return {
+      t,
+      placeholderText,
       containerRef,
       inputId,
       listboxId,

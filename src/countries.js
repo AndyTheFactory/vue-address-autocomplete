@@ -1,3 +1,5 @@
+import { MESSAGES, getCountryName } from './i18n'
+
 /**
  * Map of supported country codes to their AddressPerfect RapidAPI host names.
  * Add new countries here to extend support.
@@ -16,25 +18,18 @@ export const COUNTRY_API_HOSTS = {
 /**
  * Human-readable country names for each supported country code.
  */
-export const COUNTRY_NAMES = {
-  DE: 'Germany',
-  SK: 'Slovakia',
-  NL: 'Netherlands',
-  FR: 'France',
-  CZ: 'Czech Republic',
-  CH: 'Switzerland',
-  BE: 'Belgium',
-  AT: 'Austria'
-}
+export const COUNTRY_NAMES = MESSAGES.en.countries
 
 /**
  * Returns a list of all supported countries as { code, name } objects,
- * suitable for use in a <select> element.
+ * suitable for use in a <select> element. Names are translated for `locale`
+ * (language subtag match, default English).
+ * @param {string} [locale]
  */
-export const getSupportedCountries = () =>
+export const getSupportedCountries = (locale) =>
   Object.keys(COUNTRY_API_HOSTS).map((code) => ({
     code,
-    name: COUNTRY_NAMES[code] || code
+    name: getCountryName(code, locale)
   }))
 
 /**

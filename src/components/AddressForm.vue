@@ -3,7 +3,7 @@
     <!-- Street with autocomplete -->
     <div class="ap-address-form__row">
       <label class="ap-address-form__label" :for="ids.street">
-        {{ labels.street }}
+        {{ labelText.street }}
       </label>
       <div class="ap-address-form__autocomplete-wrapper">
         <AddressAutocomplete
@@ -13,7 +13,8 @@
           :base-url="baseUrl"
           :debounce-ms="debounceMs"
           :min-chars="minChars"
-          :placeholder="placeholders.street"
+          :placeholder="placeholderText.street"
+          :locale="activeLocale"
           :disabled="disabled"
           v-model="form.street"
           @select="onAutocompleteSelect"
@@ -25,13 +26,13 @@
     <!-- House number -->
     <div class="ap-address-form__row">
       <label class="ap-address-form__label" :for="ids.hnr">
-        {{ labels.hnr }}
+        {{ labelText.hnr }}
       </label>
       <input
         :id="ids.hnr"
         class="ap-address-form__input"
         type="text"
-        :placeholder="placeholders.hnr"
+        :placeholder="placeholderText.hnr"
         :disabled="disabled"
         v-model="form.hnr"
         @input="onFieldInput('hnr', $event)"
@@ -41,13 +42,13 @@
     <!-- ZIP code -->
     <div class="ap-address-form__row">
       <label class="ap-address-form__label" :for="ids.zip">
-        {{ labels.zip }}
+        {{ labelText.zip }}
       </label>
       <input
         :id="ids.zip"
         class="ap-address-form__input"
         type="text"
-        :placeholder="placeholders.zip"
+        :placeholder="placeholderText.zip"
         :disabled="disabled"
         v-model="form.zip"
         @input="onFieldInput('zip', $event)"
@@ -57,13 +58,13 @@
     <!-- City -->
     <div class="ap-address-form__row">
       <label class="ap-address-form__label" :for="ids.city">
-        {{ labels.city }}
+        {{ labelText.city }}
       </label>
       <input
         :id="ids.city"
         class="ap-address-form__input"
         type="text"
-        :placeholder="placeholders.city"
+        :placeholder="placeholderText.city"
         :disabled="disabled"
         v-model="form.city"
         @input="onFieldInput('city', $event)"
@@ -81,11 +82,13 @@
       role="status"
     >
       <span class="ap-address-form__validation-text">
-        {{ validationResult.FlagText }}
+        {{ flagText }}
       </span>
       <span
         v-if="validationResult.RatingOverall !== undefined"
         class="ap-address-form__validation-rating"
+        :title="t('form.ratingLabel')"
+        :aria-label="`${t('form.ratingLabel')}: ${validationResult.RatingOverall}%`"
       >
         {{ validationResult.RatingOverall }}%
       </span>
@@ -102,17 +105,18 @@
       :disabled="disabled || isValidating"
       @click="onSubmit"
     >
-      <span v-if="isValidating">Validating…</span>
-      <span v-else>{{ submitButtonLabel }}</span>
+      <span v-if="isValidating">{{ t('form.validating') }}</span>
+      <span v-else>{{ submitLabel }}</span>
     </button>
   </div>
 </template>
 
 <script>
-import { defineComponent, reactive, ref } from 'vue'
+import { computed, defineComponent, reactive, ref } from 'vue'
 import AddressAutocomplete from './AddressAutocomplete.vue'
 import { fetchValidateAddress, resolveJson } from '../api'
 import { useAddressPerfectConfig } from '../config'
+import { MESSAGES, errorText, mergeOver, useLocale } from '../i18n'
 
 let instanceCounter = 0
 
@@ -156,7 +160,12 @@ export default defineComponent({
     /** Label for the submit button */
     submitButtonLabel: {
       type: String,
-      default: 'Validate & Submit'
+      default: undefined
+    },
+    /** UI language (en, de, fr, it, nl, cs, sk). Falls back to the plugin option, then 'en'. */
+    locale: {
+      type: String,
+      default: undefined
     },
     /** Skip server-side validation on submit and emit the raw form instead */
     skipValidation: {
@@ -177,25 +186,15 @@ export default defineComponent({
       type: Number,
       default: 2
     },
-    /** Override field labels */
+    /** Partial override of the translated field labels (street, hnr, zip, city) */
     labels: {
       type: Object,
-      default: () => ({
-        street: 'Street',
-        hnr: 'House Number',
-        zip: 'ZIP / Postal Code',
-        city: 'City'
-      })
+      default: undefined
     },
-    /** Override field placeholders */
+    /** Partial override of the translated field placeholders (street, hnr, zip, city) */
     placeholders: {
       type: Object,
-      default: () => ({
-        street: 'Street name',
-        hnr: '',
-        zip: '',
-        city: ''
-      })
+      default: undefined
     }
   },
 
@@ -203,6 +202,10 @@ export default defineComponent({
 
   setup(props, { emit }) {
     const config = useAddressPerfectConfig()
+    const { locale, t, messages } = useLocale(props)
+    const labelText = computed(() => mergeOver(messages.value.form.labels, props.labels))
+    const placeholderText = computed(() => mergeOver(messages.value.form.placeholders, props.placeholders))
+    const submitLabel = computed(() => props.submitButtonLabel ?? t('form.submit'))
     const uid = `ap-address-form-${++instanceCounter}`
     const ids = {
       street: `${uid}-street`,
@@ -220,6 +223,15 @@ export default defineComponent({
     const validationResult = ref(null)
     const apiError = ref(null)
     const isValidating = ref(false)
+
+    // English shows the API's own FlagText; other languages translate by Flag.
+    const flagText = computed(() => {
+      const r = validationResult.value
+      if (!r) return ''
+      const known = Object.prototype.hasOwnProperty.call(MESSAGES.en.form.flags, r.Flag)
+      if (locale.value === 'en' && r.FlagText) return r.FlagText
+      return known ? t(`form.flags.${r.Flag}`) : r.FlagText || ''
+    })
 
     const onFieldInput = (field, event) => {
       // Reset validation result when the user manually edits a field
@@ -241,7 +253,7 @@ export default defineComponent({
     }
 
     const onApiError = (err) => {
-      apiError.value = err.message
+      apiError.value = errorText(locale.value, err)
       emit('error', err)
     }
 
@@ -280,7 +292,7 @@ export default defineComponent({
 
         emit('submit', result || { ...form })
       } catch (err) {
-        apiError.value = err.message
+        apiError.value = errorText(locale.value, err)
         emit('error', err)
       } finally {
         isValidating.value = false
@@ -288,6 +300,12 @@ export default defineComponent({
     }
 
     return {
+      t,
+      activeLocale: locale,
+      labelText,
+      placeholderText,
+      submitLabel,
+      flagText,
       ids,
       form,
       validationResult,

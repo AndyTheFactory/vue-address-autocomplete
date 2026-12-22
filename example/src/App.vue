@@ -14,6 +14,12 @@
           class="demo-input"
         />
       </label>
+      <label>
+        Language
+        <select v-model="locale" class="demo-input">
+          <option v-for="l in locales" :key="l.code" :value="l.code">{{ l.name }}</option>
+        </select>
+      </label>
     </section>
 
     <!-- ── 1. AddressAutocomplete (standalone) ────────────── -->
@@ -24,13 +30,14 @@
         Select a country, then start typing.
       </p>
 
-      <CountrySelect v-model="autocompleteCountry" label="Country" />
+      <CountrySelect v-model="autocompleteCountry" :locale="locale" />
 
       <AddressAutocomplete
         v-if="(apiKey || usingProxy) && autocompleteCountry"
         :api-key="apiKey"
         :country-code="autocompleteCountry"
         v-model="autocompleteValue"
+        :locale="locale"
         placeholder="e.g. Elisabeth"
         style="margin-top: 12px"
         @select="onAutocompleteSelect"
@@ -52,14 +59,14 @@
       </p>
 
       <div class="demo-row">
-        <CountrySelect v-model="formCountry" label="Country" />
+        <CountrySelect v-model="formCountry" :locale="locale" />
       </div>
 
       <AddressForm
         v-if="(apiKey || usingProxy) && formCountry"
         :api-key="apiKey"
         :country-code="formCountry"
-        submit-button-label="Validate Address"
+        :locale="locale"
         style="margin-top: 12px"
         @submit="onFormSubmit"
         @error="onError"
@@ -83,7 +90,9 @@ import { defineComponent, ref } from 'vue'
 import {
   AddressAutocomplete,
   AddressForm,
-  CountrySelect
+  CountrySelect,
+  SUPPORTED_LOCALES,
+  resolveLocale
 } from '@addressperfect/vue-address-autocomplete'
 
 export default defineComponent({
@@ -93,6 +102,12 @@ export default defineComponent({
 
   setup() {
     const apiKey = ref('')
+    const locales = SUPPORTED_LOCALES.map((code) => ({
+      code,
+      name: new Intl.DisplayNames([code], { type: 'language' }).of(code)
+    }))
+    // Default to the browser language; unsupported languages fall back to English
+    const locale = ref(resolveLocale(navigator.language))
     const proxyUrl = import.meta.env.VITE_AP_BASE_URL || ''
     const usingProxy = Boolean(proxyUrl)
     const autocompleteCountry = ref('DE')
@@ -118,6 +133,8 @@ export default defineComponent({
 
     return {
       apiKey,
+      locale,
+      locales,
       proxyUrl,
       usingProxy,
       autocompleteCountry,

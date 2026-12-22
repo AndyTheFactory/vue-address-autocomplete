@@ -95,6 +95,7 @@ Plugin options:
 | Option    | Type                                 | Description                                                 |
 |-----------|--------------------------------------|-------------------------------------------------------------|
 | `baseUrl` | `String \| (countryCode) => String`  | Default request base URL. A component's `baseUrl` prop wins. |
+| `locale`  | `String`                             | Default UI language (see [Languages](#languages)). A component's `locale` prop wins. Default `'en'`. |
 
 ### Import individually
 
@@ -141,7 +142,8 @@ Free-text address autocomplete backed by the `/autocomplete` endpoint.
 | `countryCode` | `String` | **required**              | ISO 3166-1 alpha-2 country code (e.g. `"DE"`)        |
 | `baseUrl`     | `String \| Function` | plugin option, else `https://<rapidapi-host>` | Request base URL (see Security) |
 | `modelValue`  | `String` | `''`                      | Bound via `v-model`                                  |
-| `placeholder` | `String` | `'Start typing an address…'` | Input placeholder                                 |
+| `placeholder` | `String` | translated (`'Start typing an address…'`) | Input placeholder (overrides the translation) |
+| `locale`      | `String` | plugin option, else `'en'` | UI language (see [Languages](#languages))         |
 | `disabled`    | `Boolean`| `false`                   |                                                      |
 | `debounceMs`  | `Number` | `300`                     | Delay (ms) between last keystroke and API call       |
 | `minChars`    | `Number` | `2`                       | Minimum characters before autocomplete triggers (the API rejects shorter queries) |
@@ -192,13 +194,14 @@ Structured address form (street, house number, ZIP, city) with inline autocomple
 | `countryCode`       | `String`  | **required**              | ISO 3166-1 alpha-2 country code                |
 | `baseUrl`           | `String \| Function` | plugin option | Request base URL (see Security)           |
 | `hideSubmitButton`  | `Boolean` | `false`                   | Hide the submit button                         |
-| `submitButtonLabel` | `String`  | `'Validate & Submit'`     | Label for the submit button                    |
+| `submitButtonLabel` | `String`  | translated (`'Validate & Submit'`) | Label for the submit button (overrides the translation) |
+| `locale`            | `String`  | plugin option, else `'en'` | UI language (see [Languages](#languages)) |
 | `skipValidation`    | `Boolean` | `false`                   | Emit raw form on submit without calling the API|
 | `disabled`          | `Boolean` | `false`                   |                                                |
 | `debounceMs`        | `Number`  | `300`                     | Forwarded to `AddressAutocomplete`             |
 | `minChars`          | `Number`  | `2`                       | Forwarded to `AddressAutocomplete`             |
-| `labels`            | `Object`  | `{ street: 'Street', hnr: 'House Number', zip: 'ZIP / Postal Code', city: 'City' }` | Override field labels (pass all four keys) |
-| `placeholders`      | `Object`  | `{ street: 'Street name', hnr: '', zip: '', city: '' }` | Override field placeholders (pass all four keys) |
+| `labels`            | `Object`  | translated (en: `{ street: 'Street', hnr: 'House Number', zip: 'ZIP / Postal Code', city: 'City' }`) | Partial object merged over the translated labels |
+| `placeholders`      | `Object`  | translated (en: `{ street: 'Street name', hnr: '', zip: '', city: '' }`) | Partial object merged over the translated placeholders |
 
 #### Events
 
@@ -234,8 +237,9 @@ A `<select>` element restricted to the countries supported by the AddressPerfect
 | Prop         | Type      | Default              | Description                      |
 |--------------|-----------|----------------------|----------------------------------|
 | `modelValue` | `String`  | `''`                 | Currently selected country code  |
-| `label`      | `String`  | `'Country'`          | Label text                       |
-| `placeholder`| `String`  | `'Select a country'` | Disabled placeholder option      |
+| `label`      | `String`  | translated (`'Country'`) | Label text (`''` hides it)   |
+| `placeholder`| `String`  | translated (`'Select a country'`) | Disabled placeholder option (`''` hides it) |
+| `locale`     | `String`  | plugin option, else `'en'` | UI language; also translates the country names |
 | `disabled`   | `Boolean` | `false`              |                                  |
 | `inputId`    | `String`  | `'ap_country'`       | HTML id on the `<select>`        |
 
@@ -244,6 +248,38 @@ A `<select>` element restricted to the countries supported by the AddressPerfect
 | Event               | Payload  | Description              |
 |---------------------|----------|--------------------------|
 | `update:modelValue` | `string` | New country code         |
+
+---
+
+## Languages
+
+All text the components render (labels, placeholders, button, validation results, screen-reader
+announcements, error fallbacks, country names) is available in English (`en`, default and fallback),
+German (`de`), French (`fr`), Italian (`it`), Dutch (`nl`), Czech (`cs`) and Slovak (`sk`), covering the
+official languages of all supported countries.
+
+The UI language follows the **user's locale, not the address country**. Set it per component or once
+for the whole app:
+
+```vue
+<AddressForm country-code="CH" locale="fr-CH" api-key="..." />
+```
+
+```js
+app.use(AddressPerfect, { locale: navigator.language })
+```
+
+Resolution order: component `locale` prop, plugin `locale` option, `'en'`. Tags are matched on the language
+subtag (`de-CH` -> `de`, `fr-BE` -> `fr`); unknown locales use English. Explicit props (`labels`,
+`placeholders`, `submitButtonLabel`, `placeholder`, `label`) override the translations; `labels` and
+`placeholders` may be partial.
+
+Validation results: in English the API's own `FlagText` is shown; in other languages the text is chosen
+from the result's `Flag` (0-3). Error messages sent by the API are shown as received; only the library's own
+fallbacks (HTTP status, unexpected response, network, unsupported country) are translated.
+
+Exports: `SUPPORTED_LOCALES`, `MESSAGES` (the dictionaries), `resolveLocale(tag)`, `translate(locale, key, params)`
+and `getCountryName(code, locale)`; `getSupportedCountries(locale)` returns translated names.
 
 ---
 
@@ -285,7 +321,7 @@ const results = await resolveJson(fetchAutocomplete(apiKey, 'DE', 'Elisab'))
 ## Adding a New Country
 
 1. Obtain the RapidAPI host for the new country's AddressPerfect API.
-2. Add an entry to `COUNTRY_API_HOSTS` and `COUNTRY_NAMES` in `src/countries.js`.
+2. Add an entry to `COUNTRY_API_HOSTS` in `src/countries.js`, and the country name under `countries` for every language in `src/i18n.js` (`COUNTRY_NAMES` is derived from the English entries).
 
 That's it — all components automatically pick up the new country.
 
